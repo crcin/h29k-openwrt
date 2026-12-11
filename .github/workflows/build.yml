@@ -120,6 +120,8 @@ jobs:
           CONFIG_TARGET_rockchip_armv8=y
           CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y
           CONFIG_LUCI_LANG_zh_Hans=y
+          CONFIG_BUILD_LOG=y
+          CONFIG_BUILD_LOG_DIR="/tmp/ologs"
           CONFIG_PACKAGE_kmod-usb-net-rndis=y
           CONFIG_PACKAGE_modemd-pro=y
           CONFIG_PACKAGE_luci-app-modemd-pro=y
@@ -143,12 +145,25 @@ jobs:
       - name: 编译
         run: |
           cd openwrt
-          set -o pipefail
-          make -j$(nproc) 2>&1 | tee /tmp/build.log | tail -n 40 || {
-            echo "=== 编译失败，最后 250 行 ==="
-            tail -n 250 /tmp/build.log
+          mkdir -p /tmp/ologs
+          make -j$(nproc) > /tmp/build.log 2>&1
+          rc=$?
+          echo "make rc=$rc"
+          if [ $rc -ne 0 ]; then
+            echo "=== 第一个 error 的位置 ==="
+            grep -nE "error:|Error [0-9]+$|failed to build" /tmp/build.log | head -20 || true
+            L=$(grep -n "error:" /tmp/build.log | head -1 | cut -d: -f1)
+            if [ -n "$L" ]; then
+              echo "=== error 前后上下文 (行 $L) ==="
+              S=$((L>80 ? L-80 : 1))
+              sed -n "${S},$((L+30))p" /tmp/build.log
+            fi
+            for f in $(find /tmp/ologs -name '*.txt' | tail -5); do
+              echo "=== 包日志 $f ==="
+              tail -60 "$f"
+            done
             exit 1
-          }
+          fi
           echo "=== 编译完成 ==="
           tail -n 15 /tmp/build.log
 
@@ -177,4 +192,7 @@ jobs:
           name: build-log
           if-no-files-found: warn
           retention-days: 7
-          path: /tmp/build.log
+          path: |
+            /tmp/build.log
+            /tmp/ologs
+            openwrt/logs
