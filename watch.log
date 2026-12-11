@@ -1,0 +1,40 @@
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main build-h29k · 48833547767
+Triggered via workflow_dispatch less than a minute ago
+
+JOBS
+* build (ID 150154120859)
+  ✓ Set up job
+  * 清理磁盘
+  * 安装依赖
+  * 拉取 openwrt 源码
+  * 拉取 H29K 包与子模块
+  * 打补丁
+  * feeds
+  * 生成 .config
+  * 下载源码包
+  * 编译
+  * 产物清单
+  * 上传固件
+  * 上传编译日志
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main build-h29k · 48833547767
+Triggered via workflow_dispatch about 1 minute ago
+
+JOBS
+* build (ID 150154120859)
+  ✓ Set up job
+  ✓ 清理磁盘
+  * 安装依赖
+  * 拉取 openwrt 源码
+  * 拉取 H29K 包与子模块
+  * 打补丁
+  * feeds
+  * 生成 .config
+  * 下载源码包
+  * 编译
+  * 产物清单
+  * 上传固件
+  * 上传编译日志

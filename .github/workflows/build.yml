@@ -74,7 +74,16 @@ jobs:
           for f in $P/dts/patches/*.patch; do
             echo "apply $f"; git apply -p1 "$f"
           done
+          # 这两个补丁的 context 已被上游改过（video.mk 去掉 TARGET_sunxi、
+          # uboot Makefile 新增 nanopi-zero2-rk3528），用 patches/ 下的新版替代
           for f in $P/openwrt-patches/patches/*.patch; do
+            case "$(basename "$f")" in
+              001-kmod-fbdev-allow-rockchip.patch|002-uboot-add-generic-rk35xx.patch)
+                echo "skip $f (改用 patches/ 下重制的版本)"; continue ;;
+            esac
+            echo "apply $f"; git apply -p1 "$f"
+          done
+          for f in patches/*.patch; do
             echo "apply $f"; git apply -p1 "$f"
           done
           cp -v $P/dts/kernel-patches/*.patch target/linux/rockchip/patches-6.18/
