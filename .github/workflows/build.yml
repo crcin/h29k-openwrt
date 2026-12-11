@@ -83,7 +83,7 @@ jobs:
             esac
             echo "apply $f"; git apply -p1 "$f"
           done
-          for f in patches/*.patch; do
+          for f in "$GITHUB_WORKSPACE"/patches/*.patch; do
             echo "apply $f"; git apply -p1 "$f"
           done
           cp -v $P/dts/kernel-patches/*.patch target/linux/rockchip/patches-6.18/
