@@ -116,7 +116,7 @@ jobs:
           cat > .config <<'EOF'
           CONFIG_TARGET_rockchip=y
           CONFIG_TARGET_rockchip_armv8=y
-          CONFIG_TARGET_DEVICE_rockchip_armv8_DEVICE_hinlink_opc-h29k=y
+          CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y
           CONFIG_LUCI_LANG_zh_Hans=y
           CONFIG_PACKAGE_kmod-usb-net-rndis=y
           CONFIG_PACKAGE_modemd-pro=y
@@ -126,7 +126,7 @@ jobs:
           echo "=== 关键项自检 ==="
           grep -E "DEVICE_hinlink_opc-h29k=y|kmod-usb-net-rndis=y|modemd-pro=y|LUCI_LANG_zh_Hans=y" .config
           echo "=== 缺哪个会在这里报错 ==="
-          grep -q '^CONFIG_TARGET_DEVICE_rockchip_armv8_DEVICE_hinlink_opc-h29k=y' .config
+          grep -q '^CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y' .config
           grep -q '^CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
           grep -q '^CONFIG_PACKAGE_modemd-pro=y' .config
           grep -q '^CONFIG_PACKAGE_luci-app-modemd-pro=y' .config
