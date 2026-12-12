@@ -1,6 +1,17 @@
 #!/bin/sh
 # 固件里预装时 postinst 会因 IPKG_INSTROOT 非空直接 return（跳过 enable/restart），
 # 所以首次启动用 uci-defaults 把开机自启补上。uci-defaults 脚本执行后会被系统自动删除。
+#
+# modem0：modemd 的自动组网（kernel/netprov_hoststatic.go 的 HostStaticCommands）
+# 上来就 `uci set network.modem0.proto=static`，**不会先建 section**。section 不存在时
+# uci 直接报 "Invalid argument"，页面上就是「建静态接口 modem0 失败」。
+# 这里先把空接口建出来，之后 modemd 每 15 秒那轮就能自己把
+# proto/device/ipaddr/netmask/gateway/dns/force_link 全部写进去。
+uci -q get network.modem0 >/dev/null 2>&1 || {
+	uci set network.modem0=interface
+	uci commit network
+}
+
 [ -x /etc/init.d/modemd ] || exit 0
 /etc/init.d/modemd enable
 exit 0
