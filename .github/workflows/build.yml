@@ -15,6 +15,10 @@ on:
         description: "1 = 不加 -k（默认遇错即停）"
         required: false
         default: ""
+      usb_high_speed:
+        description: "1 = A/B 测试：板级 dts 给 &usb_host0_xhci 加 maximum-speed=high-speed（强制 480Mbps，绕开 USB3 超速链路）"
+        required: false
+        default: "0"
 
 env:
   REPO: ouyangzq/H29KorH69K-OPENWRT
@@ -105,6 +109,30 @@ jobs:
           echo "--- 设备定义自检:"
           grep -c "hinlink_opc-h29k" target/linux/rockchip/image/armv8.mk
           ls target/linux/rockchip/patches-6.18/ | grep -E "HINLINK-OPC-H29K|vendor-version"
+
+      - name: 可选：强制 USB2 高速（A/B 测试，usb_high_speed=1 才做）
+        if: ${{ inputs.usb_high_speed == '1' }}
+        run: |
+          set -e
+          cd openwrt
+          D=$(grep -rl "usb_host0_xhci" target/linux/rockchip/dts 2>/dev/null | head -1)
+          [ -n "$D" ] || D=$(find . -name "rk3528-opc-h29k*.dts" | head -1)
+          echo "dts=$D"
+          ls -l "$D"
+          python3 - "$D" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          assert "&usb_host0_xhci" in s, "dts 里没有 &usb_host0_xhci 标签"
+          if "maximum-speed" in s:
+              print("已经有 maximum-speed，跳过")
+              raise SystemExit
+          s = s.replace("&usb_host0_xhci {",
+                        '&usb_host0_xhci {\n\tmaximum-speed = "high-speed";', 1)
+          open(p, "w").write(s)
+          print("已加 maximum-speed = high-speed")
+          PY
+          grep -A3 "&usb_host0_xhci" "$D"
 
       - name: 核对 crcin/modem-pro 的修复文件都在
         run: |
