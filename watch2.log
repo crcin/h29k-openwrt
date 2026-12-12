@@ -1,0 +1,45 @@
+Refreshing run status every 120 seconds. Press Ctrl+C to quit.
+
+* main build-h29k · 48843168950
+Triggered via workflow_dispatch less than a minute ago
+
+JOBS
+* build (ID 150188341418)
+  ✓ Set up job
+  ✓ 检出本仓库（patches/ 在这里）
+  * 清理磁盘
+  * 安装依赖
+  * 拉取 openwrt 源码
+  * 拉取 H29K 包与子模块
+  * 打补丁
+  * feeds
+  * 生成 .config
+  * 下载源码包
+  * 编译
+  * 产物清单
+  * 上传固件
+  * 上传编译日志
+  * Post 检出本仓库（patches/ 在这里）
+Refreshing run status every 120 seconds. Press Ctrl+C to quit.
+
+* main build-h29k · 48843168950
+Triggered via workflow_dispatch about 2 minutes ago
+
+JOBS
+* build (ID 150188341418)
+  ✓ Set up job
+  ✓ 检出本仓库（patches/ 在这里）
+  ✓ 清理磁盘
+  ✓ 安装依赖
+  * 拉取 openwrt 源码
+  * 拉取 H29K 包与子模块
+  * 打补丁
+  * feeds
+  * 生成 .config
+  * 下载源码包
+  * 编译
+  * 产物清单
+  * 上传固件
+  * 上传编译日志
+  * Post 检出本仓库（patches/ 在这里）
+failed to get run: Get "https://api.github.com/repos/crcin/h29k-openwrt/actions/runs/48843168950?exclude_pull_requests=true": EOF

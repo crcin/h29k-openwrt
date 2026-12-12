@@ -120,6 +120,9 @@ jobs:
           CONFIG_TARGET_rockchip_armv8=y
           CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y
           CONFIG_LUCI_LANG_zh_Hans=y
+          # BUILD_LOG / BUILD_LOG_DIR 在 Config-devel.in 里都是 `if DEVEL`，
+          # 不开 DEVEL 会被 defconfig 静默丢弃（踩过：/tmp/ologs 是空的）
+          CONFIG_DEVEL=y
           CONFIG_BUILD_LOG=y
           CONFIG_BUILD_LOG_DIR="/tmp/ologs"
           CONFIG_PACKAGE_kmod-usb-net-rndis=y
@@ -128,7 +131,7 @@ jobs:
           EOF
           make defconfig
           echo "=== 关键项自检 ==="
-          grep -E "DEVICE_hinlink_opc-h29k=y|kmod-usb-net-rndis=y|modemd-pro=y|LUCI_LANG_zh_Hans=y" .config
+          grep -E "DEVICE_hinlink_opc-h29k=y|kmod-usb-net-rndis=y|modemd-pro=y|LUCI_LANG_zh_Hans=y|DEVEL=y|BUILD_LOG=y|BUILD_LOG_DIR" .config
           echo "=== 缺哪个会在这里报错 ==="
           grep -q '^CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y' .config
           grep -q '^CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
@@ -142,10 +145,29 @@ jobs:
           cd openwrt
           make -j$(nproc) download 2>&1 | tail -5 || true
 
+      - name: 预编 modem-pro（先拿真实报错，别等 world 跑完 2.5h）
+        run: |
+          cd openwrt
+          mkdir -p /tmp/ologs
+          set +e
+          make -j$(nproc) package/daocaoren/modemd-pro/compile V=s > /tmp/mp.log 2>&1
+          rc=$?
+          echo "modem-pro rc=$rc"
+          if [ $rc -ne 0 ]; then
+            echo "=== mp.log 最后 150 行 ==="
+            tail -n 150 /tmp/mp.log
+            echo "=== 包日志 ==="
+            find /tmp/ologs -name '*.txt' 2>/dev/null | tail -5 | while read -r f; do
+              echo "--- $f"; tail -n 80 "$f"
+            done
+          fi
+          exit $rc
+
       - name: 编译
         run: |
           cd openwrt
           mkdir -p /tmp/ologs
+          set +e
           make -j$(nproc) > /tmp/build.log 2>&1
           rc=$?
           echo "make rc=$rc"
@@ -194,5 +216,6 @@ jobs:
           retention-days: 7
           path: |
             /tmp/build.log
+            /tmp/mp.log
             /tmp/ologs
             openwrt/logs
