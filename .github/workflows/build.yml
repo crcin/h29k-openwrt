@@ -150,12 +150,13 @@ jobs:
           cd openwrt
           mkdir -p /tmp/ologs
           set +e
-          # 单独 make package/xxx/compile 不会自动建 host tools：
-          # 上一轮就死在 staging_dir/host/bin/sed 缺失（Error 127）
-          make -j$(nproc) tools/compile toolchain/compile > /tmp/tc.log 2>&1
+          # 单编包不会自动建 host tools / 内核：
+          #   缺 tools → staging_dir/host/bin/sed 不存在（Error 127）
+          #   缺内核 → kmod 找不到 linux-<ver>/.config（modem-pro 依赖一串 kmod）
+          make -j$(nproc) tools/compile toolchain/compile target/linux/compile > /tmp/tc.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            echo "=== tools/toolchain 失败，最后 150 行 ==="
+            echo "=== tools/toolchain/kernel 失败，最后 150 行 ==="
             tail -n 150 /tmp/tc.log
             exit $rc
           fi
