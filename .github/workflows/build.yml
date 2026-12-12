@@ -19,6 +19,10 @@ on:
         description: "1 = A/B 测试：板级 dts 给 &usb_host0_xhci 加 maximum-speed=high-speed（强制 480Mbps，绕开 USB3 超速链路）"
         required: false
         default: "0"
+      usb_diag:
+        description: "1 = 诊断版：内核打开 DYNAMIC_DEBUG + FTRACE + USB_MON + dwc3/xhci 调试，USB 仍全速 USB3"
+        required: false
+        default: "0"
 
 env:
   REPO: ouyangzq/H29KorH69K-OPENWRT
@@ -134,6 +138,61 @@ jobs:
           PY
           grep -A3 "&usb_host0_xhci" "$D"
 
+      - name: 可选：打开内核 USB 追踪（usb_diag=1，USB 仍全速 USB3）
+        if: ${{ inputs.usb_diag == '1' }}
+        run: |
+          set -e
+          cd openwrt
+          python3 - <<'PY'
+          import glob, re
+          syms = ["DYNAMIC_DEBUG","DYNAMIC_DEBUG_CORE","FTRACE","FUNCTION_TRACER",
+                  "TRACING","EVENT_TRACING","USB_MON","USB_XHCI_HCD_DEBUG_FS",
+                  "USB_DWC3_DEBUG","USB_DWC3_VERBOSE"]
+          files = sorted(set(glob.glob("target/linux/*/config-6.18") +
+                             glob.glob("target/linux/*/*/config-6.18")))
+          pat = re.compile(r"^(# CONFIG_(%s) is not set|CONFIG_(%s)=)" %
+                           ("|".join(syms), "|".join(syms)))
+          for p in files:
+              kept = [l for l in open(p).read().splitlines() if not pat.match(l)]
+              open(p, "w").write("\n".join(kept) + "\n")
+              print("cleaned", p)
+          with open("target/linux/rockchip/config-6.18", "a") as f:
+              f.write("\n# usb_diag\n")
+              for x in syms:
+                  f.write("CONFIG_%s=y\n" % x)
+          print("appended diag symbols:", " ".join(syms))
+          PY
+          grep -E "CONFIG_(FTRACE|DYNAMIC_DEBUG|USB_MON)=" target/linux/rockchip/config-6.18
+
+          # 开机自动打开 USB 追踪，省得刷完还要手动配
+          mkdir -p files/etc/init.d files/etc/rc.d
+          cat > files/etc/init.d/usbdiag <<'SH'
+          #!/bin/sh /etc/rc.common
+          START=99
+          start() {
+              sleep 3
+              mount -t debugfs none /sys/kernel/debug 2>/dev/null
+              C=/sys/kernel/debug/dynamic_debug/control
+              if [ -w "$C" ]; then
+                  for m in xhci_hcd dwc3 usbcore phy_rockchip_inno_usb2 phy_rockchip_naneng_combphy; do
+                      echo "module $m +p" > "$C" 2>/dev/null
+                  done
+              fi
+              T=/sys/kernel/tracing
+              [ -d "$T/events" ] || T=/sys/kernel/debug/tracing
+              if [ -d "$T/events" ]; then
+                  echo 1 > "$T/events/xhci-hcd/enable" 2>/dev/null
+                  echo 1 > "$T/events/dwc3/enable" 2>/dev/null
+                  echo 1 > "$T/events/usb/enable" 2>/dev/null
+                  echo 1 > "$T/tracing_on"
+                  logger -t usbdiag "tracing enabled"
+              fi
+          }
+          SH
+          chmod +x files/etc/init.d/usbdiag
+          ln -sf ../init.d/usbdiag files/etc/rc.d/S99usbdiag
+          ls -l files/etc/init.d/usbdiag files/etc/rc.d/S99usbdiag
+
       - name: 核对 crcin/modem-pro 的修复文件都在
         run: |
           set -e
@@ -247,6 +306,12 @@ jobs:
         if: always()
         run: |
           ls -lh openwrt/bin/targets/rockchip/armv8/ 2>/dev/null || true
+          KCFG=$(find openwrt/build_dir -path "*linux-rockchip*/.config" 2>/dev/null | head -1)
+          if [ -n "$KCFG" ]; then
+            cp "$KCFG" openwrt/bin/targets/rockchip/armv8/kernel.config
+            echo "kernel config: $KCFG"
+            grep -E "CONFIG_(FTRACE|DYNAMIC_DEBUG|USB_MON|USB_DWC3_DEBUG)=" openwrt/bin/targets/rockchip/armv8/kernel.config || true
+          fi
 
       - name: 上传固件
         if: always()
@@ -260,6 +325,7 @@ jobs:
             openwrt/bin/targets/rockchip/armv8/*.img
             openwrt/bin/targets/rockchip/armv8/*.manifest
             openwrt/bin/targets/rockchip/armv8/sha256sums
+            openwrt/bin/targets/rockchip/armv8/kernel.config
 
       - name: 打包 apk 包（方便只装包、不重刷）
         if: always()
