@@ -150,7 +150,7 @@ jobs:
           cd openwrt
           mkdir -p /tmp/ologs
           set +e
-          make -j$(nproc) package/daocaoren/modemd-pro/compile V=s > /tmp/mp.log 2>&1
+          make -j$(nproc) package/daocaoren/modem-pro/compile V=s > /tmp/mp.log 2>&1
           rc=$?
           echo "modem-pro rc=$rc"
           if [ $rc -ne 0 ]; then
