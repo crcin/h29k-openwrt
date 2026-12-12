@@ -136,10 +136,14 @@ jobs:
           CONFIG_PACKAGE_kmod-usb-net-rndis=y
           CONFIG_PACKAGE_modemd-pro=y
           CONFIG_PACKAGE_luci-app-modemd-pro=y
+          # 必须显式选 luci 这个 meta 包：DEVICE_PACKAGES 里的 LUCI_APPS 只含 luci-app-*，
+          # 不带 Web 服务器（uhttpd）。漏了它的后果：luci-base 在、80 端口没人听。
+          # luci -> luci-light -> uhttpd + uhttpd-mod-ubus + luci-mod-admin-full + luci-theme-bootstrap
+          CONFIG_PACKAGE_luci=y
           EOF
           make defconfig
           echo "=== 关键项自检 ==="
-          grep -E "DEVICE_hinlink_opc-h29k=y|kmod-usb-net-rndis=y|modemd-pro=y|LUCI_LANG_zh_Hans=y|DEVEL=y|BUILD_LOG=y|BUILD_LOG_DIR" .config
+          grep -E "DEVICE_hinlink_opc-h29k=y|kmod-usb-net-rndis=y|modemd-pro=y|LUCI_LANG_zh_Hans=y|DEVEL=y|BUILD_LOG=y|BUILD_LOG_DIR|PACKAGE_luci=y" .config
           echo "=== 缺哪个会在这里报错 ==="
           grep -q '^CONFIG_TARGET_rockchip_armv8_DEVICE_hinlink_opc-h29k=y' .config
           grep -q '^CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
@@ -225,6 +229,14 @@ jobs:
             openwrt/bin/targets/rockchip/armv8/*.manifest
             openwrt/bin/targets/rockchip/armv8/sha256sums
 
+      - name: 打包 apk 包（方便只装包、不重刷）
+        if: always()
+        run: |
+          cd openwrt/bin/targets/rockchip/armv8 2>/dev/null || exit 0
+          ls packages 2>/dev/null | wc -l
+          tar czf /tmp/packages.tgz packages 2>/dev/null || true
+          ls -lh /tmp/packages.tgz 2>/dev/null || true
+
       - name: 上传编译日志
         if: always()
         uses: actions/upload-artifact@v4
@@ -236,5 +248,6 @@ jobs:
             /tmp/build.log
             /tmp/tc.log
             /tmp/mp.log
+            /tmp/packages.tgz
             /tmp/ologs
             openwrt/logs
