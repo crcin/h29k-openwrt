@@ -1,0 +1,6 @@
+#!/bin/sh
+# 固件里预装时 postinst 会因 IPKG_INSTROOT 非空直接 return（跳过 enable/restart），
+# 所以首次启动用 uci-defaults 把开机自启补上。uci-defaults 脚本执行后会被系统自动删除。
+[ -x /etc/init.d/modemd ] || exit 0
+/etc/init.d/modemd enable
+exit 0
