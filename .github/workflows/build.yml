@@ -114,6 +114,45 @@ jobs:
           grep -c "hinlink_opc-h29k" target/linux/rockchip/image/armv8.mk
           ls target/linux/rockchip/patches-6.18/ | grep -E "HINLINK-OPC-H29K|vendor-version"
 
+      # 模组随机冷复位（USB 突然消失 2 秒后出现 0e8d:2000 preloader，19 秒恢复）的根因修复。
+      # 板级 DTS 的 rfkill-modem 节点声明了 reset-gpios，但内核没开 CONFIG_RFKILL_GPIO，
+      # 没有驱动接管这根线，它只剩 SoC 内部弱下拉（悬空）。实测：拉高 = 模组立即复位，
+      # 拉低 = 正常工作。悬空线被旁边的 WiFi/5G 射频耦合出高电平毛刺 → 模组随机冷复位。
+      # 用 gpio-hog 主动驱动为输出低，把高阻线变成低阻线。
+      - name: 修复：模组硬复位脚 gpio4-12 悬空（gpio-hog 驱动为输出低）
+        run: |
+          set -e
+          cd openwrt
+          D=$(grep -rl "usb_host0_xhci" target/linux/rockchip/dts 2>/dev/null | head -1)
+          [ -n "$D" ] || D=$(find . -name "rk3528-opc-h29k*.dts" | head -1)
+          echo "dts=$D"
+          ls -l "$D"
+          grep -q "gpio4" "$D" || { echo "板级 DTS 里没有 gpio4 标签，别乱加"; exit 1; }
+          if grep -q "modem-reset-hog" "$D"; then
+            echo "已加过 gpio-hog，跳过"
+            exit 0
+          fi
+          cat >> "$D" <<'EOF'
+
+          /*
+           * 模组硬复位脚：DTS 里 rfkill-modem 声明了 reset-gpios，但内核没开
+           * CONFIG_RFKILL_GPIO，没有驱动接管，这脚只剩 SoC 内部弱下拉（悬空）。
+           * 实测（2026-12-13）：拉高 = 模组立即复位（重现 0e8d:2000 preloader 冷启动），
+           * 拉低 = 正常工作。悬空线被旁边的 WiFi/5G 射频耦合出高电平毛刺 → 模组随机冷复位。
+           * 用 gpio-hog 主动驱动为输出低，把高阻线变成低阻线。
+           */
+          &gpio4 {
+          	modem-reset-hog {
+          		gpio-hog;
+          		gpios = <12 GPIO_ACTIVE_HIGH>;
+          		output-low;
+          		line-name = "modem-reset";
+          	};
+          };
+          EOF
+          echo "--- 追加后的尾部 ---"
+          tail -20 "$D"
+
       - name: 可选：强制 USB2 高速（A/B 测试，usb_high_speed=1 才做）
         if: ${{ inputs.usb_high_speed == '1' }}
         run: |
