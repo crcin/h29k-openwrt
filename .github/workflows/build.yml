@@ -282,6 +282,22 @@ jobs:
           echo "DEVTOOLS_SUFFIX=[$DEVTOOLS_SUFFIX]"
           echo "luci-app 数量: $(grep -c '^CONFIG_PACKAGE_luci-app-.*=y' .config)"
 
+      - name: 安装 zstd 1.6.0（odhcpd PKG_MIRROR_HASH 校验用）
+        run: |
+          set -e
+          # runner 自带 zstd 1.5.5，--ultra -20 压出的包 sha256 与 1.6.0 不同，
+          # 会让 odhcpd 2026.12.18~751c0aeb 的 PKG_MIRROR_HASH 校验失败；
+          # 装 1.6.0 与官方哈希生成环境保持一致。
+          cd /tmp
+          curl -4 -fsSL --retry 3 -o zstd-1.6.0.tar.gz \
+            https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz
+          tar xzf zstd-1.6.0.tar.gz
+          make -j$(nproc) -C zstd-1.6.0/programs zstd
+          sudo install -m 0755 zstd-1.6.0/programs/zstd /usr/local/bin/zstd
+          hash -r
+          command -v zstd
+          zstd --version
+
       - name: 下载源码包
         run: |
           cd openwrt
